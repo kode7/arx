@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arx - Run Claude Artifacts as Native Mac Apps</title>
+  <meta name="description" content="Arx lets you run React TSX/JSX artifacts from Claude as native macOS applications. Instant preview, hot reload, and auto-dependency detection.">
+  <link rel="icon" type="image/png" href="images/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav>
+    <div class="container">
+      <a href="index.html" class="nav-brand">
+        <img src="images/icon.png" alt="Arx">
+        <span>Arx</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="howto.html">How To</a></li>
+        <li><a href="https://github.com/kode7/arx" target="_blank">GitHub</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <img src="images/icon.png" alt="Arx Icon" class="hero-icon">
+        <h1>Run Claude Artifacts<br>as Native Apps</h1>
+        <p class="tagline">Turn your React TSX/JSX files into instant Mac applications.<br>No setup required.</p>
+        <div class="btn-group">
+          <a href="https://github.com/kode7/arx/releases/latest" class="btn btn-primary">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Download for Mac
+          </a>
+          <a href="howto.html" class="btn btn-secondary">Learn More</a>
+        </div>
+        <p style="margin-top: 1rem; font-size: 0.875rem; color: var(--text-secondary);">
+          Requires macOS 13.0 or later
+        </p>
+      </div>
+    </section>
+
+    <section class="features">
+      <div class="container">
+        <div class="features-grid">
+          <div class="feature-card">
+            <div class="feature-icon">&#9889;</div>
+            <h3>Instant Execution</h3>
+            <p>Drop a TSX or JSX file and watch it run immediately. No npm install, no configuration needed.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">&#127912;</div>
+            <h3>Live Preview</h3>
+            <p>See your React components render in real-time with Vite's hot module replacement.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">&#128230;</div>
+            <h3>Auto Dependencies</h3>
+            <p>Arx detects and installs packages like recharts, lucide-react, framer-motion automatically.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">&#128190;</div>
+            <h3>File Save/Load</h3>
+            <p>Your artifacts can save and load data to local files, enabling persistent storage.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="demo">
+      <div class="container">
+        <h2 style="text-align: center; margin-bottom: 2rem;">How It Works</h2>
+        <div class="demo-window">
+          <div class="demo-titlebar">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+          </div>
+          <div class="demo-content">
+<pre><code><span style="color: #888;">// 1. Ask Claude to create a React component</span>
+<span style="color: var(--accent-blue);">User:</span> Create a dashboard that shows my monthly expenses
+
+<span style="color: #888;">// 2. Claude generates a TSX artifact</span>
+<span style="color: var(--accent-green);">Claude:</span> Here's your expense dashboard...
+<span style="color: #888;">[Creates expense-dashboard.tsx]</span>
+
+<span style="color: #888;">// 3. Download and drop into Arx</span>
+<span style="color: var(--accent-blue);">$ open expense-dashboard.tsx</span>
+<span style="color: var(--accent-green);">&#10003; Server ready at http://localhost:5173</span>
+
+<span style="color: #888;">// 4. Your dashboard is now running!</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features" style="padding-top: 0;">
+      <div class="container">
+        <h2 style="text-align: center; margin-bottom: 2rem;">Built for Claude Artifacts</h2>
+        <p style="text-align: center; max-width: 600px; margin: 0 auto 2rem;">
+          Arx is specifically designed to run the React components that Claude generates.
+          It handles all the complexity of bundling, dependencies, and hot reloading automatically.
+        </p>
+        <div style="text-align: center;">
+          <a href="howto.html" class="btn btn-secondary">See Examples &rarr;</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-links">
+        <a href="impressum.html">Impressum</a>
+        <a href="datenschutz.html">Datenschutz</a>
+        <a href="https://github.com/kode7/arx" target="_blank">GitHub</a>
+      </div>
+      <p class="footer-copyright">&copy; 2024 Latzel. All rights reserved.</p>
+    </div>
+  </footer>
+</body>
+</html>

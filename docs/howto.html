@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How To Use Arx - Run Claude Artifacts</title>
+  <meta name="description" content="Learn how to use Arx to run Claude artifacts. Step-by-step guide with examples.">
+  <link rel="icon" type="image/png" href="images/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav>
+    <div class="container">
+      <a href="index.html" class="nav-brand">
+        <img src="images/icon.png" alt="Arx">
+        <span>Arx</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="howto.html">How To</a></li>
+        <li><a href="https://github.com/kode7/arx" target="_blank">GitHub</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="page-content">
+    <div class="container">
+      <h1>How to Use Arx</h1>
+      <p style="font-size: 1.1rem; margin-bottom: 3rem;">
+        Arx makes it easy to run React components created by Claude. Follow these steps to get started.
+      </p>
+
+      <div class="step">
+        <span class="step-number">1</span>
+        <h3>Download and Install Arx</h3>
+        <p>
+          Download the latest version from the <a href="https://github.com/kode7/arx/releases/latest">releases page</a>.
+          Open the DMG file and drag Arx to your Applications folder.
+        </p>
+      </div>
+
+      <div class="step">
+        <span class="step-number">2</span>
+        <h3>Create an Artifact with Claude</h3>
+        <p>
+          Ask Claude to create a React component. Claude will generate a TSX or JSX artifact that you can download.
+          Here are some example prompts:
+        </p>
+        <pre><code>"Create a dashboard that tracks my fitness goals"
+
+"Build a Pomodoro timer with customizable intervals"
+
+"Make an expense tracker with charts showing monthly spending"
+
+"Design a recipe manager where I can save my favorite recipes"</code></pre>
+      </div>
+
+      <div class="step">
+        <span class="step-number">3</span>
+        <h3>Download the Artifact</h3>
+        <p>
+          In Claude's response, click the download button on the artifact to save it as a <code>.tsx</code> or <code>.jsx</code> file.
+        </p>
+      </div>
+
+      <div class="step">
+        <span class="step-number">4</span>
+        <h3>Open in Arx</h3>
+        <p>
+          Either drag the file onto the Arx window, or use <code>&#8984;O</code> to open it. Arx will automatically:
+        </p>
+        <ul style="margin-left: 2.5rem; margin-top: 0.5rem;">
+          <li>Detect and install required dependencies</li>
+          <li>Start a development server</li>
+          <li>Display your component with live preview</li>
+        </ul>
+      </div>
+
+      <h2 style="margin-top: 3rem;">Example Artifacts</h2>
+      <p>Here are some example artifacts you can create with Claude and run in Arx:</p>
+
+      <h3 style="margin-top: 2rem;">Expense Dashboard</h3>
+      <pre><code>import React, { useState } from 'react';
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend } from 'recharts';
+
+const ExpenseDashboard = () => {
+  const [expenses] = useState([
+    { name: 'Rent', value: 1200, color: '#4ade80' },
+    { name: 'Food', value: 400, color: '#60a5fa' },
+    { name: 'Transport', value: 150, color: '#f59e0b' },
+    { name: 'Entertainment', value: 200, color: '#a78bfa' },
+  ]);
+
+  const total = expenses.reduce((sum, e) => sum + e.value, 0);
+
+  return (
+    &lt;div style={{ padding: 24, fontFamily: 'system-ui' }}&gt;
+      &lt;h1&gt;Monthly Expenses&lt;/h1&gt;
+      &lt;p&gt;Total: ${total}&lt;/p&gt;
+      &lt;ResponsiveContainer width="100%" height={300}&gt;
+        &lt;PieChart&gt;
+          &lt;Pie data={expenses} dataKey="value" nameKey="name"&gt;
+            {expenses.map((entry, i) => (
+              &lt;Cell key={i} fill={entry.color} /&gt;
+            ))}
+          &lt;/Pie&gt;
+          &lt;Legend /&gt;
+        &lt;/PieChart&gt;
+      &lt;/ResponsiveContainer&gt;
+    &lt;/div&gt;
+  );
+};
+
+export default ExpenseDashboard;</code></pre>
+
+      <h3 style="margin-top: 2rem;">Pomodoro Timer</h3>
+      <pre><code>import React, { useState, useEffect } from 'react';
+
+const PomodoroTimer = () => {
+  const [minutes, setMinutes] = useState(25);
+  const [seconds, setSeconds] = useState(0);
+  const [isRunning, setIsRunning] = useState(false);
+
+  useEffect(() => {
+    if (!isRunning) return;
+
+    const timer = setInterval(() => {
+      if (seconds === 0) {
+        if (minutes === 0) {
+          setIsRunning(false);
+          alert('Time is up!');
+        } else {
+          setMinutes(m => m - 1);
+          setSeconds(59);
+        }
+      } else {
+        setSeconds(s => s - 1);
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isRunning, minutes, seconds]);
+
+  const reset = () => {
+    setMinutes(25);
+    setSeconds(0);
+    setIsRunning(false);
+  };
+
+  return (
+    &lt;div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: '100vh',
+      fontFamily: 'system-ui',
+      background: '#1a1a2e',
+      color: 'white'
+    }}&gt;
+      &lt;h1&gt;Pomodoro Timer&lt;/h1&gt;
+      &lt;div style={{ fontSize: '6rem', fontWeight: 'bold' }}&gt;
+        {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+      &lt;/div&gt;
+      &lt;div style={{ marginTop: 24, display: 'flex', gap: 12 }}&gt;
+        &lt;button
+          onClick={() => setIsRunning(!isRunning)}
+          style={{ padding: '12px 24px', fontSize: '1rem' }}
+        &gt;
+          {isRunning ? 'Pause' : 'Start'}
+        &lt;/button&gt;
+        &lt;button
+          onClick={reset}
+          style={{ padding: '12px 24px', fontSize: '1rem' }}
+        &gt;
+          Reset
+        &lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+};
+
+export default PomodoroTimer;</code></pre>
+
+      <h2 style="margin-top: 3rem;">Supported Dependencies</h2>
+      <p>Arx automatically detects and installs these common packages:</p>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.5rem; margin-top: 1rem;">
+        <code>recharts</code>
+        <code>lucide-react</code>
+        <code>framer-motion</code>
+        <code>date-fns</code>
+        <code>axios</code>
+        <code>zustand</code>
+        <code>react-router-dom</code>
+        <code>react-hook-form</code>
+        <code>zod</code>
+        <code>d3</code>
+        <code>three</code>
+        <code>papaparse</code>
+      </div>
+
+      <h2 style="margin-top: 3rem;">Keyboard Shortcuts</h2>
+      <table style="width: 100%; border-collapse: collapse; margin-top: 1rem;">
+        <tr style="border-bottom: 1px solid var(--border-color);">
+          <td style="padding: 0.75rem 0;"><code>&#8984;O</code></td>
+          <td style="padding: 0.75rem 0; color: var(--text-secondary);">Open file</td>
+        </tr>
+        <tr style="border-bottom: 1px solid var(--border-color);">
+          <td style="padding: 0.75rem 0;"><code>&#8984;R</code></td>
+          <td style="padding: 0.75rem 0; color: var(--text-secondary);">Run / Stop server</td>
+        </tr>
+      </table>
+
+      <h2 style="margin-top: 3rem;">Troubleshooting</h2>
+
+      <h3>Port Already in Use</h3>
+      <p>If you see a "port in use" error, kill any running Vite processes:</p>
+      <pre><code>pkill -f vite</code></pre>
+
+      <h3>Missing Dependency</h3>
+      <p>
+        If Arx doesn't detect a package automatically, the artifact may use a less common library.
+        Check the console output for error messages.
+      </p>
+
+      <h3>Gatekeeper Warning</h3>
+      <p>
+        Since Arx is distributed outside the Mac App Store, macOS may show a warning.
+        Right-click the app and select "Open" to bypass Gatekeeper.
+      </p>
+
+      <div style="margin-top: 3rem; text-align: center;">
+        <a href="https://github.com/kode7/arx/releases/latest" class="btn btn-primary">
+          Download Arx
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-links">
+        <a href="impressum.html">Impressum</a>
+        <a href="datenschutz.html">Datenschutz</a>
+        <a href="https://github.com/kode7/arx" target="_blank">GitHub</a>
+      </div>
+      <p class="footer-copyright">&copy; 2024 Latzel. All rights reserved.</p>
+    </div>
+  </footer>
+</body>
+</html>
