@@ -72,7 +72,7 @@ struct ContentView: View {
                 }
             }
 
-            // Controls
+            // Play/Stop control
             if appState.currentFile != nil {
                 Button(action: {
                     if appState.isRunning {
@@ -86,18 +86,11 @@ struct ContentView: View {
                 }
                 .buttonStyle(.borderless)
                 .keyboardShortcut("r", modifiers: .command)
-
-                Button(action: { showConsole.toggle() }) {
-                    Image(systemName: showConsole ? "terminal.fill" : "terminal")
-                        .font(.caption)
-                }
-                .buttonStyle(.borderless)
-                .help("Toggle Console (shows full log)")
             }
 
             Spacer()
 
-            // Right: Latest console message (clickable)
+            // Center: Latest console message (clickable)
             if let lastMessage = appState.consoleOutput.last {
                 Text(lastMessage.text)
                     .font(.system(.caption, design: .monospaced))
@@ -108,6 +101,18 @@ struct ContentView: View {
                         showExpandedLog.toggle()
                     }
                     .help("Click to expand log")
+            }
+
+            Spacer()
+
+            // Right: Console toggle
+            if appState.currentFile != nil {
+                Button(action: { showConsole.toggle() }) {
+                    Image(systemName: showConsole ? "terminal.fill" : "terminal")
+                        .font(.caption)
+                }
+                .buttonStyle(.borderless)
+                .help("Toggle Console (shows full log)")
             }
         }
     }
