@@ -288,6 +288,8 @@ class BunRunner {
         "three": "^0.160.0",
         "@react-three/fiber": "^8.15.0",
         "@react-three/drei": "^9.92.0",
+        "papaparse": "^5.4.0",
+        "@types/papaparse": "^5.3.0",
     ]
 
     private func detectImports(in content: String) -> [String: String] {
