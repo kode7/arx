@@ -14,26 +14,51 @@ class BunRunner {
     private var bunPath: String?
     private var processEnv: [String: String] = [:]
 
+    // Arx's own Bun installation directory
+    private static var arxBunDir: URL {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return appSupport.appendingPathComponent("Arx/bun")
+    }
+
+    private static var arxBunPath: String {
+        arxBunDir.appendingPathComponent("bin/bun").path
+    }
+
     init(tsxFile: TSXFile, onMessage: @escaping (BunMessage) -> Void) {
         self.tsxFile = tsxFile
         self.onMessage = onMessage
     }
 
     func start() {
-        // Find Bun
-        guard let foundBunPath = findBun() else {
-            onMessage(BunMessage(text: "Bun not found. Install it with: curl -fsSL https://bun.sh/install | bash", type: .error))
-            return
+        // Find or install Bun
+        if let foundBunPath = findBun() {
+            bunPath = foundBunPath
+            onMessage(BunMessage(text: "Found Bun at: \(foundBunPath)", type: .info))
+            continueStart()
+        } else {
+            // Auto-download Bun
+            onMessage(BunMessage(text: "Bun not found. Downloading...", type: .info))
+            downloadBun { [weak self] success in
+                DispatchQueue.main.async {
+                    if success {
+                        self?.bunPath = Self.arxBunPath
+                        self?.onMessage(BunMessage(text: "Bun installed to: \(Self.arxBunPath)", type: .info))
+                        self?.continueStart()
+                    } else {
+                        self?.onMessage(BunMessage(text: "Failed to download Bun. Please install manually: curl -fsSL https://bun.sh/install | bash", type: .error))
+                    }
+                }
+            }
         }
+    }
 
-        bunPath = foundBunPath
+    private func continueStart() {
+        guard let bunPath = bunPath else { return }
 
         // Set up environment with bun in PATH
-        let bunDir = URL(fileURLWithPath: foundBunPath).deletingLastPathComponent().path
+        let bunDir = URL(fileURLWithPath: bunPath).deletingLastPathComponent().path
         processEnv = ProcessInfo.processInfo.environment
         processEnv["PATH"] = "\(bunDir):\(processEnv["PATH"] ?? "/usr/bin:/bin")"
-
-        onMessage(BunMessage(text: "Found Bun at: \(foundBunPath)", type: .info))
 
         // Create temp project
         do {
@@ -49,7 +74,7 @@ class BunRunner {
         onMessage(BunMessage(text: "Installing dependencies...", type: .info))
 
         let installProcess = Process()
-        installProcess.executableURL = URL(fileURLWithPath: bunPath!)
+        installProcess.executableURL = URL(fileURLWithPath: bunPath)
         installProcess.arguments = ["install"]
         installProcess.currentDirectoryURL = tempDir
         installProcess.environment = processEnv
@@ -70,7 +95,7 @@ class BunRunner {
         onMessage(BunMessage(text: "Starting dev server...", type: .info))
 
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: bunPath!)
+        process.executableURL = URL(fileURLWithPath: bunPath)
         process.arguments = ["run", "dev"]
         process.currentDirectoryURL = tempDir
         process.environment = processEnv
@@ -121,7 +146,9 @@ class BunRunner {
     }
 
     private func findBun() -> String? {
+        // Check Arx's own installation first
         let paths = [
+            Self.arxBunPath,
             "/usr/local/bin/bun",
             "\(NSHomeDirectory())/.bun/bin/bun",
             "/opt/homebrew/bin/bun"
@@ -151,6 +178,93 @@ class BunRunner {
         }
 
         return nil
+    }
+
+    private func downloadBun(completion: @escaping (Bool) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else {
+                completion(false)
+                return
+            }
+
+            // Determine architecture
+            #if arch(arm64)
+            let arch = "aarch64"
+            #else
+            let arch = "x64"
+            #endif
+
+            let downloadURL = "https://github.com/oven-sh/bun/releases/latest/download/bun-darwin-\(arch).zip"
+
+            DispatchQueue.main.async {
+                self.onMessage(BunMessage(text: "Downloading from: \(downloadURL)", type: .info))
+            }
+
+            // Create Arx directory
+            let arxDir = Self.arxBunDir
+            try? self.fileManager.createDirectory(at: arxDir, withIntermediateDirectories: true)
+
+            // Download zip file
+            let zipPath = arxDir.appendingPathComponent("bun.zip")
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+            process.arguments = ["-fsSL", "-o", zipPath.path, downloadURL]
+
+            do {
+                try process.run()
+                process.waitUntilExit()
+
+                guard process.terminationStatus == 0 else {
+                    DispatchQueue.main.async {
+                        self.onMessage(BunMessage(text: "Download failed with status: \(process.terminationStatus)", type: .error))
+                    }
+                    completion(false)
+                    return
+                }
+
+                DispatchQueue.main.async {
+                    self.onMessage(BunMessage(text: "Download complete. Extracting...", type: .info))
+                }
+
+                // Extract zip
+                let unzipProcess = Process()
+                unzipProcess.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+                unzipProcess.arguments = ["-o", zipPath.path, "-d", arxDir.path]
+
+                try unzipProcess.run()
+                unzipProcess.waitUntilExit()
+
+                // Move bun binary to bin directory
+                let extractedDir = arxDir.appendingPathComponent("bun-darwin-\(arch)")
+                let binDir = arxDir.appendingPathComponent("bin")
+                try? self.fileManager.createDirectory(at: binDir, withIntermediateDirectories: true)
+
+                let srcBun = extractedDir.appendingPathComponent("bun")
+                let dstBun = binDir.appendingPathComponent("bun")
+
+                // Remove existing if present
+                try? self.fileManager.removeItem(at: dstBun)
+                try self.fileManager.moveItem(at: srcBun, to: dstBun)
+
+                // Make executable
+                try self.fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dstBun.path)
+
+                // Cleanup
+                try? self.fileManager.removeItem(at: zipPath)
+                try? self.fileManager.removeItem(at: extractedDir)
+
+                DispatchQueue.main.async {
+                    self.onMessage(BunMessage(text: "Bun installed successfully!", type: .info))
+                }
+
+                completion(true)
+            } catch {
+                DispatchQueue.main.async {
+                    self.onMessage(BunMessage(text: "Installation error: \(error.localizedDescription)", type: .error))
+                }
+                completion(false)
+            }
+        }
     }
 
     // Common packages that Claude artifacts often use
