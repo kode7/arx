@@ -197,6 +197,7 @@ struct ContentView: View {
     private var previewArea: some View {
         if appState.isRunning, let port = appState.serverPort {
             WebPreviewView(port: port)
+                .id(appState.currentFile?.url)  // Force recreation when file changes
         } else if appState.currentFile != nil {
             VStack(spacing: 16) {
                 ProgressView()
