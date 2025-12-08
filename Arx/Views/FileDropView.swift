@@ -5,15 +5,6 @@ struct FileDropView: View {
     let onDrop: (URL) -> Void
     @State private var isTargeted = false
 
-    // ASCII art logo
-    private let asciiLogo = """
-          ╭─────────────────────────────╮
-          │                             │
-          │    <    ╳    >    Arx       │
-          │                             │
-          ╰─────────────────────────────╯
-    """
-
     private let featureList = [
         ("⚡", "Run React artifacts instantly"),
         ("🎨", "Live preview with hot reload"),
@@ -23,11 +14,17 @@ struct FileDropView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            // ASCII Logo
-            Text(asciiLogo)
-                .font(.system(size: 14, weight: .medium, design: .monospaced))
-                .foregroundColor(isTargeted ? Color(red: 0.29, green: 0.87, blue: 0.5) : .secondary)
-                .multilineTextAlignment(.center)
+            // App Icon
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 96, height: 96)
+                .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+
+            // App name
+            Text("Arx")
+                .font(.system(size: 28, weight: .bold, design: .rounded))
+                .foregroundColor(.primary)
 
             // Tagline
             Text("Run Claude artifacts as native apps")
