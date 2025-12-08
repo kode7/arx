@@ -31,3 +31,7 @@ Packages/
 *.tsx
 *.jsx
 !Arx/**/*.swift
+
+# Build outputs
+build/
+release/

@@ -15,6 +15,7 @@
 		A1000006 /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000006 /* ConsoleView.swift */; };
 		A1000007 /* BunRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000007 /* BunRunner.swift */; };
 		A1000008 /* FileWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000008 /* FileWatcher.swift */; };
+		A1000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A200000B /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -28,6 +29,7 @@
 		A2000008 /* FileWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileWatcher.swift; sourceTree = "<group>"; };
 		A2000009 /* Arx.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Arx.entitlements; sourceTree = "<group>"; };
 		A200000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A200000B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A3000001 /* Arx.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Arx.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -58,6 +60,7 @@
 				A5000003 /* Models */,
 				A5000004 /* Views */,
 				A5000005 /* Services */,
+				A200000B /* Assets.xcassets */,
 				A2000009 /* Arx.entitlements */,
 				A200000A /* Info.plist */,
 			);
@@ -157,6 +160,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1000009 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
