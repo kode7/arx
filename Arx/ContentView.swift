@@ -2,65 +2,52 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var appState: AppState
-    @State private var showConsole = true
+    @State private var showConsole = false
 
     var body: some View {
         VStack(spacing: 0) {
-            // Toolbar
-            toolbar
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(Color(NSColor.windowBackgroundColor))
-
-            Divider()
-
             // Main content
             if appState.currentFile != nil {
-                HSplitView {
-                    // Preview area
-                    previewArea
-                        .frame(minWidth: 400)
-
+                ZStack {
                     if showConsole {
-                        // Console
-                        ConsoleView(messages: appState.consoleOutput)
-                            .frame(minWidth: 250, idealWidth: 300)
+                        HSplitView {
+                            previewArea
+                                .frame(minWidth: 400)
+                            ConsoleView(messages: appState.consoleOutput)
+                                .frame(minWidth: 250, idealWidth: 300)
+                        }
+                    } else {
+                        previewArea
                     }
                 }
             } else {
-                // Drop zone when no file
                 FileDropView { url in
                     appState.openFile(url: url)
                 }
             }
+
+            Divider()
+
+            // Status bar
+            statusBar
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color(NSColor.windowBackgroundColor))
         }
-        .frame(minWidth: 800, minHeight: 600)
+        .frame(minWidth: 600, minHeight: 400)
     }
 
-    private var toolbar: some View {
-        HStack {
-            // File info
-            if let file = appState.currentFile {
-                Image(systemName: "doc.text")
-                    .foregroundColor(.secondary)
-                Text(file.name)
-                    .fontWeight(.medium)
-            } else {
-                Text("No file open")
-                    .foregroundColor(.secondary)
-            }
-
-            Spacer()
-
-            // Status indicator
+    private var statusBar: some View {
+        HStack(spacing: 8) {
+            // Left: Running indicator
             if appState.isRunning {
-                HStack(spacing: 4) {
+                HStack(spacing: 6) {
                     Circle()
                         .fill(Color.green)
                         .frame(width: 8, height: 8)
                     if let port = appState.serverPort {
-                        Text("Running on port \(port)")
-                            .font(.caption)
+                        Text("localhost:\(port)")
+                            .font(.system(.caption, design: .monospaced))
                             .foregroundColor(.secondary)
                     } else {
                         Text("Starting...")
@@ -68,12 +55,19 @@ struct ContentView: View {
                             .foregroundColor(.secondary)
                     }
                 }
+            } else if appState.currentFile != nil {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Color.gray)
+                        .frame(width: 8, height: 8)
+                    Text("Stopped")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
             }
 
-            Spacer()
-
             // Controls
-            HStack(spacing: 12) {
+            if appState.currentFile != nil {
                 Button(action: {
                     if appState.isRunning {
                         appState.stop()
@@ -81,19 +75,43 @@ struct ContentView: View {
                         appState.run()
                     }
                 }) {
-                    Label(
-                        appState.isRunning ? "Stop" : "Run",
-                        systemImage: appState.isRunning ? "stop.fill" : "play.fill"
-                    )
+                    Image(systemName: appState.isRunning ? "stop.fill" : "play.fill")
+                        .font(.caption)
                 }
-                .disabled(appState.currentFile == nil)
+                .buttonStyle(.borderless)
                 .keyboardShortcut("r", modifiers: .command)
 
                 Button(action: { showConsole.toggle() }) {
                     Image(systemName: showConsole ? "terminal.fill" : "terminal")
+                        .font(.caption)
                 }
-                .help("Toggle Console")
+                .buttonStyle(.borderless)
+                .help("Toggle Console (shows full log)")
             }
+
+            Spacer()
+
+            // Right: Latest console message
+            if let lastMessage = appState.consoleOutput.last {
+                Text(lastMessage.text)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundColor(messageColor(for: lastMessage.type))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+    }
+
+    private func messageColor(for type: ConsoleMessageType) -> Color {
+        switch type {
+        case .error, .stderr:
+            return .red
+        case .info:
+            return .secondary
+        case .serverReady:
+            return .green
+        case .stdout:
+            return .secondary
         }
     }
 
@@ -103,15 +121,10 @@ struct ContentView: View {
             WebPreviewView(port: port)
         } else if appState.currentFile != nil {
             VStack(spacing: 16) {
-                Image(systemName: "play.circle")
-                    .font(.system(size: 48))
+                ProgressView()
+                    .scaleEffect(1.5)
+                Text("Starting server...")
                     .foregroundColor(.secondary)
-                Text("Press Run to start the preview")
-                    .foregroundColor(.secondary)
-                Button("Run") {
-                    appState.run()
-                }
-                .keyboardShortcut(.return, modifiers: .command)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(NSColor.textBackgroundColor))

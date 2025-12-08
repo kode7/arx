@@ -50,6 +50,9 @@ class AppState: ObservableObject {
         currentFile = TSXFile(url: url)
         consoleOutput = []
         addConsoleMessage("Opened: \(url.lastPathComponent)", type: .info)
+
+        // Auto-run
+        run()
     }
 
     func run() {
