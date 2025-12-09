@@ -7,18 +7,24 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Tab bar (only show when there are tabs)
+            if !appState.tabs.isEmpty {
+                TabBarView()
+                Divider()
+            }
+
             // Main content
-            if appState.currentFile != nil {
+            if let tab = appState.selectedTab {
                 ZStack {
                     if showConsole {
                         HSplitView {
-                            previewArea
+                            previewArea(for: tab)
                                 .frame(minWidth: 400)
-                            ConsoleView(messages: appState.consoleOutput)
+                            ConsoleView(messages: tab.consoleOutput)
                                 .frame(minWidth: 250, idealWidth: 300)
                         }
                     } else {
-                        previewArea
+                        previewArea(for: tab)
                     }
                 }
             } else {
@@ -28,8 +34,8 @@ struct ContentView: View {
             }
 
             // Expanded log overlay
-            if showExpandedLog {
-                expandedLogView
+            if showExpandedLog, let tab = appState.selectedTab {
+                expandedLogView(for: tab)
             }
 
             Divider()
@@ -45,86 +51,86 @@ struct ContentView: View {
 
     private var statusBar: some View {
         HStack(spacing: 8) {
-            // Left: Running indicator
-            if appState.isRunning {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(Color.green)
-                        .frame(width: 8, height: 8)
-                    if let port = appState.serverPort {
-                        Text("localhost:\(port)")
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundColor(.secondary)
-                    } else {
-                        Text("Starting...")
+            if let tab = appState.selectedTab {
+                // Left: Running indicator
+                if tab.isRunning {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Color.green)
+                            .frame(width: 8, height: 8)
+                        if let port = tab.serverPort {
+                            Text("localhost:\(port)")
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        } else {
+                            Text("Starting...")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                } else {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Color.gray)
+                            .frame(width: 8, height: 8)
+                        Text("Stopped")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
                 }
-            } else if appState.currentFile != nil {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(Color.gray)
-                        .frame(width: 8, height: 8)
-                    Text("Stopped")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
 
-            // Play/Stop control
-            if appState.currentFile != nil {
+                // Play/Stop control
                 Button(action: {
-                    if appState.isRunning {
-                        appState.stop()
+                    if tab.isRunning {
+                        appState.stop(tab: tab)
                     } else {
-                        appState.run()
+                        appState.run(tab: tab)
                     }
                 }) {
-                    Image(systemName: appState.isRunning ? "stop.fill" : "play.fill")
+                    Image(systemName: tab.isRunning ? "stop.fill" : "play.fill")
                         .font(.caption)
                 }
                 .buttonStyle(.borderless)
                 .keyboardShortcut("r", modifiers: .command)
-            }
 
-            Spacer()
+                Spacer()
 
-            // Center: Latest console message (clickable)
-            if let lastMessage = appState.consoleOutput.last {
-                Text(lastMessage.text)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundColor(messageColor(for: lastMessage.type))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .onTapGesture {
-                        showExpandedLog.toggle()
-                    }
-                    .help("Click to expand log")
-            }
+                // Center: Latest console message (clickable)
+                if let lastMessage = tab.consoleOutput.last {
+                    Text(lastMessage.text)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundColor(messageColor(for: lastMessage.type))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .onTapGesture {
+                            showExpandedLog.toggle()
+                        }
+                        .help("Click to expand log")
+                }
 
-            Spacer()
+                Spacer()
 
-            // Right: Console toggle
-            if appState.currentFile != nil {
+                // Right: Console toggle
                 Button(action: { showConsole.toggle() }) {
                     Image(systemName: showConsole ? "terminal.fill" : "terminal")
                         .font(.caption)
                 }
                 .buttonStyle(.borderless)
                 .help("Toggle Console (shows full log)")
+            } else {
+                Spacer()
             }
         }
     }
 
-    private var expandedLogView: some View {
+    private func expandedLogView(for tab: TabItem) -> some View {
         VStack(spacing: 0) {
             // Header
             HStack {
                 Text("Log")
                     .font(.headline)
                 Spacer()
-                Button(action: copyLog) {
+                Button(action: { copyLog(for: tab) }) {
                     Image(systemName: "doc.on.doc")
                         .font(.caption)
                 }
@@ -147,7 +153,7 @@ struct ContentView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(appState.consoleOutput) { message in
+                        ForEach(tab.consoleOutput) { message in
                             HStack(alignment: .top, spacing: 6) {
                                 Text(message.text)
                                     .font(.system(.caption, design: .monospaced))
@@ -161,8 +167,8 @@ struct ContentView: View {
                     }
                     .padding(8)
                 }
-                .onChange(of: appState.consoleOutput.count) { _ in
-                    if let lastMessage = appState.consoleOutput.last {
+                .onChange(of: tab.consoleOutput.count) { _ in
+                    if let lastMessage = tab.consoleOutput.last {
                         withAnimation {
                             proxy.scrollTo(lastMessage.id, anchor: .bottom)
                         }
@@ -174,8 +180,8 @@ struct ContentView: View {
         .frame(height: 200)
     }
 
-    private func copyLog() {
-        let logText = appState.consoleOutput.map { $0.text }.joined(separator: "\n")
+    private func copyLog(for tab: TabItem) {
+        let logText = tab.consoleOutput.map { $0.text }.joined(separator: "\n")
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(logText, forType: .string)
     }
@@ -194,11 +200,11 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private var previewArea: some View {
-        if appState.isRunning, let port = appState.serverPort {
+    private func previewArea(for tab: TabItem) -> some View {
+        if tab.isRunning, let port = tab.serverPort {
             WebPreviewView(port: port)
-                .id(appState.currentFile?.url)  // Force recreation when file changes
-        } else if appState.currentFile != nil {
+                .id(tab.id)  // Force recreation when tab changes
+        } else {
             VStack(spacing: 16) {
                 ProgressView()
                     .scaleEffect(1.5)
@@ -207,8 +213,6 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(NSColor.textBackgroundColor))
-        } else {
-            Color(NSColor.textBackgroundColor)
         }
     }
 }

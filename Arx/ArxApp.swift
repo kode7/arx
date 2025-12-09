@@ -33,6 +33,14 @@ struct ArxApp: App {
                     }
                 }
                 .disabled(recentFilesManager.recentFiles.isEmpty)
+
+                Divider()
+
+                Button("Close Tab") {
+                    appState.closeCurrentTab()
+                }
+                .keyboardShortcut("w", modifiers: .command)
+                .disabled(appState.tabs.isEmpty)
             }
         }
     }
@@ -43,12 +51,14 @@ struct ArxApp: App {
             .init(filenameExtension: "tsx")!,
             .init(filenameExtension: "jsx")!
         ]
-        panel.allowsMultipleSelection = false
+        panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
 
-        if panel.runModal() == .OK, let url = panel.url {
-            appState.openFile(url: url)
-            recentFilesManager.addRecentFile(url)
+        if panel.runModal() == .OK {
+            for url in panel.urls {
+                appState.openFile(url: url)
+                recentFilesManager.addRecentFile(url)
+            }
         }
     }
 
@@ -75,53 +85,81 @@ struct ArxApp: App {
 
 @MainActor
 class AppState: ObservableObject {
-    @Published var currentFile: TSXFile?
-    @Published var isRunning = false
-    @Published var consoleOutput: [ConsoleMessage] = []
-    @Published var serverPort: Int?
+    @Published var tabs: [TabItem] = []
+    @Published var selectedTabId: UUID?
 
-    private var bunRunner: BunRunner?
-
-    func openFile(url: URL) {
-        // Stop any running server
-        stop()
-
-        currentFile = TSXFile(url: url)
-        consoleOutput = []
-        addConsoleMessage("Opened: \(url.lastPathComponent)", type: .info)
-
-        // Auto-run
-        run()
+    var selectedTab: TabItem? {
+        guard let id = selectedTabId else { return nil }
+        return tabs.first { $0.id == id }
     }
 
-    func run() {
-        guard let file = currentFile else { return }
+    func openFile(url: URL) {
+        // Check if file is already open
+        if let existingTab = tabs.first(where: { $0.file.url == url }) {
+            selectedTabId = existingTab.id
+            return
+        }
 
-        isRunning = true
-        addConsoleMessage("Starting Bun server...", type: .info)
+        let file = TSXFile(url: url)
+        let tab = TabItem(file: file)
+        tabs.append(tab)
+        selectedTabId = tab.id
 
-        bunRunner = BunRunner(tsxFile: file) { [weak self] message in
+        addConsoleMessage(to: tab, "Opened: \(url.lastPathComponent)", type: .info)
+
+        // Auto-run
+        run(tab: tab)
+    }
+
+    func run(tab: TabItem) {
+        tab.isRunning = true
+        addConsoleMessage(to: tab, "Starting Bun server...", type: .info)
+
+        tab.bunRunner = BunRunner(tsxFile: tab.file) { [weak self, weak tab] message in
             Task { @MainActor in
-                self?.addConsoleMessage(message.text, type: message.type)
+                guard let tab = tab else { return }
+                self?.addConsoleMessage(to: tab, message.text, type: message.type)
                 if case .serverReady(let port) = message.type {
-                    self?.serverPort = port
+                    tab.serverPort = port
                 }
             }
         }
 
-        bunRunner?.start()
+        tab.bunRunner?.start()
     }
 
-    func stop() {
-        bunRunner?.stop()
-        bunRunner = nil
-        isRunning = false
-        serverPort = nil
-        addConsoleMessage("Server stopped", type: .info)
+    func stop(tab: TabItem) {
+        tab.bunRunner?.stop()
+        tab.bunRunner = nil
+        tab.isRunning = false
+        tab.serverPort = nil
+        addConsoleMessage(to: tab, "Server stopped", type: .info)
     }
 
-    func addConsoleMessage(_ text: String, type: ConsoleMessageType) {
-        consoleOutput.append(ConsoleMessage(text: text, type: type))
+    func closeTab(_ tab: TabItem) {
+        stop(tab: tab)
+
+        if let index = tabs.firstIndex(where: { $0.id == tab.id }) {
+            tabs.remove(at: index)
+
+            // Select adjacent tab
+            if tabs.isEmpty {
+                selectedTabId = nil
+            } else if index < tabs.count {
+                selectedTabId = tabs[index].id
+            } else {
+                selectedTabId = tabs[max(0, index - 1)].id
+            }
+        }
+    }
+
+    func closeCurrentTab() {
+        guard let tab = selectedTab else { return }
+        closeTab(tab)
+    }
+
+    func addConsoleMessage(to tab: TabItem, _ text: String, type: ConsoleMessageType) {
+        tab.consoleOutput.append(ConsoleMessage(text: text, type: type))
     }
 }
 
