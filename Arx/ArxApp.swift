@@ -4,6 +4,18 @@ import SwiftUI
 struct ArxApp: App {
     @StateObject private var appState = AppState()
     @StateObject private var recentFilesManager = RecentFilesManager.shared
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // Register for app termination to cleanup all processes
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            AppState.cleanupAllProcesses()
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -88,9 +100,36 @@ class AppState: ObservableObject {
     @Published var tabs: [TabItem] = []
     @Published var selectedTabId: UUID?
 
+    // Track all active runners for cleanup on app termination (nonisolated for use from termination handler)
+    nonisolated(unsafe) private static var activeRunners: [BunRunner] = []
+    nonisolated(unsafe) private static var runnersLock = NSLock()
+
     var selectedTab: TabItem? {
         guard let id = selectedTabId else { return nil }
         return tabs.first { $0.id == id }
+    }
+
+    nonisolated static func registerRunner(_ runner: BunRunner) {
+        runnersLock.lock()
+        activeRunners.append(runner)
+        runnersLock.unlock()
+    }
+
+    nonisolated static func unregisterRunner(_ runner: BunRunner) {
+        runnersLock.lock()
+        activeRunners.removeAll { $0 === runner }
+        runnersLock.unlock()
+    }
+
+    nonisolated static func cleanupAllProcesses() {
+        runnersLock.lock()
+        let runners = activeRunners
+        activeRunners.removeAll()
+        runnersLock.unlock()
+
+        for runner in runners {
+            runner.stop()
+        }
     }
 
     func openFile(url: URL) {
@@ -115,7 +154,7 @@ class AppState: ObservableObject {
         tab.isRunning = true
         addConsoleMessage(to: tab, "Starting Bun server...", type: .info)
 
-        tab.bunRunner = BunRunner(tsxFile: tab.file) { [weak self, weak tab] message in
+        let runner = BunRunner(tsxFile: tab.file) { [weak self, weak tab] message in
             Task { @MainActor in
                 guard let tab = tab else { return }
                 self?.addConsoleMessage(to: tab, message.text, type: message.type)
@@ -125,11 +164,16 @@ class AppState: ObservableObject {
             }
         }
 
-        tab.bunRunner?.start()
+        tab.bunRunner = runner
+        AppState.registerRunner(runner)
+        runner.start()
     }
 
     func stop(tab: TabItem) {
-        tab.bunRunner?.stop()
+        if let runner = tab.bunRunner {
+            AppState.unregisterRunner(runner)
+            runner.stop()
+        }
         tab.bunRunner = nil
         tab.isRunning = false
         tab.serverPort = nil

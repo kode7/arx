@@ -9,6 +9,7 @@ class BunRunner {
     private let tsxFile: TSXFile
     private let onMessage: (BunMessage) -> Void
     private var process: Process?
+    private var serverPort: Int?
     private var tempDirectory: URL?
     private let fileManager = FileManager.default
     private var bunPath: String?
@@ -128,21 +129,94 @@ class BunRunner {
     }
 
     func stop() {
-        // Kill the process group to ensure child processes (vite) are also killed
+        // Kill any process using our server port first (catches Vite child processes)
+        if let port = serverPort {
+            killProcessOnPort(port)
+        }
+
+        // Then kill our main process
         if let process = process, process.isRunning {
             let pid = process.processIdentifier
-            // Kill the process group
-            kill(-pid, SIGTERM)
+
+            // Kill the entire process tree
+            killProcessTree(pid: pid)
+
+            // Also terminate via Process API
             process.terminate()
-            process.waitUntilExit()
+
+            // Wait briefly for cleanup
+            DispatchQueue.global().async {
+                process.waitUntilExit()
+            }
         }
         process = nil
+        serverPort = nil
 
         // Cleanup temp directory
         if let tempDir = tempDirectory {
             try? fileManager.removeItem(at: tempDir)
             tempDirectory = nil
         }
+    }
+
+    private func killProcessOnPort(_ port: Int) {
+        // Use lsof to find and kill processes on the port
+        let lsofProcess = Process()
+        lsofProcess.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+        lsofProcess.arguments = ["-ti", ":\(port)"]
+
+        let pipe = Pipe()
+        lsofProcess.standardOutput = pipe
+        lsofProcess.standardError = FileHandle.nullDevice
+
+        do {
+            try lsofProcess.run()
+            lsofProcess.waitUntilExit()
+
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            if let output = String(data: data, encoding: .utf8) {
+                let pids = output.components(separatedBy: .newlines)
+                    .compactMap { Int32($0.trimmingCharacters(in: .whitespaces)) }
+
+                for pid in pids {
+                    kill(pid, SIGKILL)
+                }
+            }
+        } catch {
+            // Ignore errors
+        }
+    }
+
+    private func killProcessTree(pid: Int32) {
+        // Find all child processes using pgrep
+        let pgrepProcess = Process()
+        pgrepProcess.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        pgrepProcess.arguments = ["-P", "\(pid)"]
+
+        let pipe = Pipe()
+        pgrepProcess.standardOutput = pipe
+        pgrepProcess.standardError = FileHandle.nullDevice
+
+        do {
+            try pgrepProcess.run()
+            pgrepProcess.waitUntilExit()
+
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            if let output = String(data: data, encoding: .utf8) {
+                let childPids = output.components(separatedBy: .newlines)
+                    .compactMap { Int32($0.trimmingCharacters(in: .whitespaces)) }
+
+                // Recursively kill children first
+                for childPid in childPids {
+                    killProcessTree(pid: childPid)
+                }
+            }
+        } catch {
+            // Ignore errors
+        }
+
+        // Kill the process itself
+        kill(pid, SIGKILL)
     }
 
     private func findBun() -> String? {
@@ -657,6 +731,7 @@ class BunRunner {
             if line.contains("Local:") && line.contains("localhost:") {
                 if let portRange = line.range(of: #"localhost:(\d+)"#, options: .regularExpression),
                    let port = Int(line[portRange].replacingOccurrences(of: "localhost:", with: "")) {
+                    serverPort = port  // Store for cleanup
                     onMessage(BunMessage(text: "Server ready at http://localhost:\(port)", type: .serverReady(port)))
                     continue
                 }
@@ -669,5 +744,9 @@ class BunRunner {
                 onMessage(BunMessage(text: line, type: .stdout))
             }
         }
+    }
+
+    deinit {
+        stop()
     }
 }
