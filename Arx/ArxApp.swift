@@ -3,11 +3,13 @@ import SwiftUI
 @main
 struct ArxApp: App {
     @StateObject private var appState = AppState()
+    @StateObject private var recentFilesManager = RecentFilesManager.shared
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(appState)
+                .environmentObject(recentFilesManager)
         }
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -15,6 +17,22 @@ struct ArxApp: App {
                     openFile()
                 }
                 .keyboardShortcut("o", modifiers: .command)
+
+                Menu("Open Recent") {
+                    ForEach(recentFilesManager.recentFiles, id: \.self) { url in
+                        Button(url.lastPathComponent) {
+                            openRecentFile(url)
+                        }
+                    }
+
+                    if !recentFilesManager.recentFiles.isEmpty {
+                        Divider()
+                        Button("Clear Menu") {
+                            recentFilesManager.clearRecentFiles()
+                        }
+                    }
+                }
+                .disabled(recentFilesManager.recentFiles.isEmpty)
             }
         }
     }
@@ -30,7 +48,28 @@ struct ArxApp: App {
 
         if panel.runModal() == .OK, let url = panel.url {
             appState.openFile(url: url)
+            recentFilesManager.addRecentFile(url)
         }
+    }
+
+    private func openRecentFile(_ url: URL) {
+        // Start accessing security-scoped resource
+        guard url.startAccessingSecurityScopedResource() else {
+            // File might have been moved or deleted
+            return
+        }
+
+        defer {
+            url.stopAccessingSecurityScopedResource()
+        }
+
+        // Check if file exists
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return
+        }
+
+        appState.openFile(url: url)
+        recentFilesManager.addRecentFile(url)
     }
 }
 
