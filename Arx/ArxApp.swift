@@ -7,6 +7,9 @@ struct ArxApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // Clean up any orphaned processes from previous sessions
+        BunRunner.cleanupOrphanedProcesses()
+
         // Register for app termination to cleanup all processes
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,

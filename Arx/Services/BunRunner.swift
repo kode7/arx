@@ -30,6 +30,47 @@ class BunRunner {
         self.onMessage = onMessage
     }
 
+    /// Kill any orphaned tsx-runner processes from previous sessions
+    static func cleanupOrphanedProcesses() {
+        let psProcess = Process()
+        psProcess.executableURL = URL(fileURLWithPath: "/bin/ps")
+        psProcess.arguments = ["-eo", "pid,command"]
+
+        let pipe = Pipe()
+        psProcess.standardOutput = pipe
+        psProcess.standardError = FileHandle.nullDevice
+
+        do {
+            try psProcess.run()
+            psProcess.waitUntilExit()
+
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            if let output = String(data: data, encoding: .utf8) {
+                for line in output.components(separatedBy: .newlines) {
+                    // Look for bun or vite processes with tsx-runner in their path
+                    if line.contains("tsx-runner-") && (line.contains("bun") || line.contains("vite")) {
+                        let components = line.trimmingCharacters(in: .whitespaces).components(separatedBy: .whitespaces)
+                        if let pidStr = components.first, let pid = Int32(pidStr) {
+                            kill(pid, SIGKILL)
+                        }
+                    }
+                }
+            }
+        } catch {
+            // Ignore errors
+        }
+
+        // Also clean up any leftover temp directories
+        let tempDir = FileManager.default.temporaryDirectory
+        if let contents = try? FileManager.default.contentsOfDirectory(at: tempDir, includingPropertiesForKeys: nil) {
+            for item in contents {
+                if item.lastPathComponent.hasPrefix("tsx-runner-") {
+                    try? FileManager.default.removeItem(at: item)
+                }
+            }
+        }
+    }
+
     func start() {
         // Find or install Bun
         if let foundBunPath = findBun() {
@@ -134,28 +175,60 @@ class BunRunner {
             killProcessOnPort(port)
         }
 
-        // Then kill our main process
-        if let process = process, process.isRunning {
+        // Then kill our main process and its children
+        if let process = process {
             let pid = process.processIdentifier
 
-            // Kill the entire process tree
-            killProcessTree(pid: pid)
+            if process.isRunning {
+                // Kill the entire process tree
+                killProcessTree(pid: pid)
 
-            // Also terminate via Process API
-            process.terminate()
+                // Also terminate via Process API
+                process.terminate()
 
-            // Wait briefly for cleanup
-            DispatchQueue.global().async {
+                // Wait for exit synchronously to ensure cleanup
                 process.waitUntilExit()
             }
         }
         process = nil
         serverPort = nil
 
-        // Cleanup temp directory
+        // Kill any bun processes running from our temp directory
         if let tempDir = tempDirectory {
+            killBunProcessesInDirectory(tempDir.path)
             try? fileManager.removeItem(at: tempDir)
             tempDirectory = nil
+        }
+    }
+
+    private func killBunProcessesInDirectory(_ directory: String) {
+        // Find bun processes with this directory as cwd
+        let psProcess = Process()
+        psProcess.executableURL = URL(fileURLWithPath: "/bin/ps")
+        psProcess.arguments = ["-eo", "pid,command"]
+
+        let pipe = Pipe()
+        psProcess.standardOutput = pipe
+        psProcess.standardError = FileHandle.nullDevice
+
+        do {
+            try psProcess.run()
+            psProcess.waitUntilExit()
+
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            if let output = String(data: data, encoding: .utf8) {
+                for line in output.components(separatedBy: .newlines) {
+                    // Look for bun or vite processes with tsx-runner in their path
+                    if line.contains("tsx-runner-") && (line.contains("bun") || line.contains("vite")) {
+                        let components = line.trimmingCharacters(in: .whitespaces).components(separatedBy: .whitespaces)
+                        if let pidStr = components.first, let pid = Int32(pidStr) {
+                            kill(pid, SIGKILL)
+                        }
+                    }
+                }
+            }
+        } catch {
+            // Ignore errors
         }
     }
 
