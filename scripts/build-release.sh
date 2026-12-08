@@ -115,7 +115,7 @@ if [ "$NOTARIZE" = true ]; then
 
     # You need to create an app-specific password at appleid.apple.com
     # and store it in Keychain with:
-    # xcrun notarytool store-credentials "notarytool-profile" --apple-id "apple@latzel.me" --team-id "YOUR_TEAM_ID"
+    # xcrun notarytool store-credentials "notarytool-profile" --apple-id "YOUR_APPLE_ID" --team-id "YOUR_TEAM_ID"
 
     xcrun notarytool submit "$DMG_PATH" \
         --keychain-profile "notarytool-profile" \
